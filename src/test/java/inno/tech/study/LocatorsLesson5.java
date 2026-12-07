@@ -7,4 +7,6 @@ public class LocatorsLesson5 {
     private final String itemNameStakan = "//div[@data-name='Стакан']/div[1]";
     private final String listItemInCart = "div.cart-item";
     private final String chartButton = "//button[@id='open-cart-btn']";
+
+
 }
