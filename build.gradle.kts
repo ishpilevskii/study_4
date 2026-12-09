@@ -18,6 +18,7 @@ dependencies {
     implementation("com.fasterxml.jackson.core:jackson-databind:2.19.2")
     implementation("org.seleniumhq.selenium:selenium-java:4.54.0")
     implementation("com.codeborne:selenide:7.19.3")
+    testImplementation("org.aeonbits.owner:owner:1.0.12")
 }
 
 tasks.test {

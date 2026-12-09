@@ -1,8 +1,5 @@
 package inno.tech.study;
 
-import com.codeborne.selenide.Configuration;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
@@ -11,34 +8,19 @@ import static com.codeborne.selenide.Condition.*;
 import static com.codeborne.selenide.Selenide.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class TestLesson6SelenideTask2 {
+public class TestLesson6SelenideTask2 extends BaseSelenideTest {
 
-    private static final String BASE_URL = "http://localhost:8080";
-    private static final String ADMIN_USER = "admin";
-    private static final String ADMIN_PASSWORD = "secret123";
     private static final Random RANDOM = new Random();
-
-    @BeforeEach
-    void setUp() {
-        Configuration.browser = "chrome";
-        Configuration.timeout = 10000;
-        Configuration.baseUrl = BASE_URL;
-    }
-
-    @AfterEach
-    void tearDown() {
-        closeWebDriver();
-    }
 
     @Test
     void testAddItemFromAdmin() {
         String itemName = "ТестовыйТовар-" + RANDOM.nextInt(1, 100);
-        String itemPrice = "99";
+        String itemPrice = config.getStarterProductPrice();
 
         open("/admin");
 
-        $("#username").setValue(ADMIN_USER);
-        $("#password").setValue(ADMIN_PASSWORD);
+        $("#username").setValue(config.getAdminUsername());
+        $("#password").setValue(config.getAdminPassword());
         $("button.primary").click();
 
         $("#n-name").shouldBe(visible).setValue(itemName);
@@ -55,10 +37,11 @@ public class TestLesson6SelenideTask2 {
     void testAddItemToCart() {
         open("/");
 
-        $("div.product-card[data-name='булка']").shouldBe(visible);
-        String idItem = $("div.product-card[data-name='булка']").getAttribute("data-id");
+        String itemName = config.getStarterProductName();
+        $("div.product-card[data-name='" + itemName + "']").shouldBe(visible);
+        String idItem = $("div.product-card[data-name='" + itemName + "']").getAttribute("data-id");
 
-        $("button.btn[data-name='булка']").click();
+        $("button.btn[data-name='" + itemName + "']").click();
         $("button.btn-cart").click();
 
         $("div.cart-item").shouldBe(visible);
@@ -82,7 +65,8 @@ public class TestLesson6SelenideTask2 {
     void testSaveItemsInChart() {
         open("/");
 
-        $("button.btn[data-name='булка']").shouldBe(visible).click();
+        String itemName = config.getStarterProductName();
+        $("button.btn[data-name='" + itemName + "']").shouldBe(visible).click();
 
         $("#cart-count").shouldHave(text("1"));
 

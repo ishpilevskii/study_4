@@ -1,6 +1,5 @@
 package inno.tech.study;
 
-import com.codeborne.selenide.Configuration;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,11 +15,8 @@ import static com.codeborne.selenide.Selenide.*;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class TestLesson6SelenideTask3 {
+public class TestLesson6SelenideTask3 extends BaseSelenideTest {
 
-    private static final String BASE_URL = "http://localhost:8080";
-    private static final String ADMIN_USER = "admin";
-    private static final String ADMIN_PASSWORD = "secret123";
     private static final Random RANDOM = new Random();
 
     private final List<Integer> idsToDelete = new ArrayList<>();
@@ -29,21 +25,16 @@ public class TestLesson6SelenideTask3 {
     }
 
     @BeforeEach
-    void setUp() {
-        Configuration.browser = "chrome";
-        Configuration.timeout = 10000;
-        Configuration.baseUrl = BASE_URL;
+    void clearIds() {
         idsToDelete.clear();
     }
 
     @AfterEach
-    void tearDown() {
-        closeWebDriver();
-
+    void deleteTestData() {
         for (Integer id : idsToDelete) {
             given()
-                    .baseUri(BASE_URL)
-                    .auth().basic(ADMIN_USER, ADMIN_PASSWORD)
+                    .baseUri(config.getApiUrl())
+                    .auth().basic(config.getAdminUsername(), config.getAdminPassword())
                     .when()
                     .delete("/goods/" + id);
         }
@@ -52,8 +43,8 @@ public class TestLesson6SelenideTask3 {
 
     private int createProductViaApi(String name, double price) {
         Integer id = given()
-                .baseUri(BASE_URL)
-                .auth().basic(ADMIN_USER, ADMIN_PASSWORD)
+                .baseUri(config.getApiUrl())
+                .auth().basic(config.getAdminUsername(), config.getAdminPassword())
                 .contentType(ContentType.JSON)
                 .body(new ProductRequest(name, price))
                 .when()
@@ -70,8 +61,8 @@ public class TestLesson6SelenideTask3 {
 
     private void loginToAdmin() {
         open("/admin");
-        $("#username").shouldBe(visible).setValue(ADMIN_USER);
-        $("#password").setValue(ADMIN_PASSWORD);
+        $("#username").shouldBe(visible).setValue(config.getAdminUsername());
+        $("#password").setValue(config.getAdminPassword());
         $("button.primary").click();
         $("#n-name").shouldBe(visible);
     }
@@ -80,15 +71,20 @@ public class TestLesson6SelenideTask3 {
     void testOrderThreeItemsUnderLimit() {
         open("/");
 
-        $("div.product-card[data-name='булка']").shouldBe(visible);
-        String id = $("div.product-card[data-name='булка']").getAttribute("data-id");
+        String itemName = config.getStarterProductName();
+        int unitPrice = Integer.parseInt(config.getStarterProductPrice());
+        int qty = 3;
+        int expectedTotal = unitPrice * qty;
 
-        $("#q-" + id).setValue("3");
-        $("button.btn[data-name='булка']").click();
-        $("#cart-count").shouldHave(text("3"));
+        $("div.product-card[data-name='" + itemName + "']").shouldBe(visible);
+        String id = $("div.product-card[data-name='" + itemName + "']").getAttribute("data-id");
+
+        $("#q-" + id).setValue(String.valueOf(qty));
+        $("button.btn[data-name='" + itemName + "']").click();
+        $("#cart-count").shouldHave(text(String.valueOf(qty)));
 
         $("button.btn-cart").click();
-        $("#total-price").shouldHave(text("75"));
+        $("#total-price").shouldHave(text(String.valueOf(expectedTotal)));
         $("#makeOrder").shouldBe(visible).click();
 
         $("#main-title").shouldHave(text("Заказ успешно оформлен!"));
@@ -126,7 +122,7 @@ public class TestLesson6SelenideTask3 {
         $(".toast").shouldBe(visible).shouldHave(text("Товар успешно добавлен!"));
 
         Integer id = given()
-                .baseUri(BASE_URL)
+                .baseUri(config.getApiUrl())
                 .queryParam("size", 100)
                 .when()
                 .get("/goods/list")
@@ -161,4 +157,3 @@ public class TestLesson6SelenideTask3 {
         $$("div.product-card[data-name='" + originalName + "']").shouldHave(size(0));
     }
 }
-

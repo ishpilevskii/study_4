@@ -1,7 +1,5 @@
 package inno.tech.study;
 
-import com.codeborne.selenide.Configuration;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -9,32 +7,26 @@ import static com.codeborne.selenide.CollectionCondition.size;
 import static com.codeborne.selenide.Condition.text;
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.DragAndDropOptions.to;
-import static com.codeborne.selenide.Selenide.*;
+import static com.codeborne.selenide.Selenide.$;
+import static com.codeborne.selenide.Selenide.$$;
+import static com.codeborne.selenide.Selenide.open;
 
-public class TestLesson7 {
+public class TestLesson7 extends BaseSelenideTest {
 
-    private static final String BASE_URL = "http://localhost:8080";
-    private static final String ITEM_NAME = "булка";
+    private String itemName;
 
     @BeforeEach
-    void setUp() {
-        Configuration.browser = "chrome";
-        Configuration.timeout = 10000;
-        Configuration.baseUrl = BASE_URL;
+    void openStore() {
+        itemName = config.getStarterProductName();
         open("/");
-    }
-
-    @AfterEach
-    void tearDown() {
-        closeWebDriver();
     }
 
     @Test
     void testDragAndDropToCart() {
-        $("div.product-card[data-name='" + ITEM_NAME + "']").shouldBe(visible);
-        String id = $("div.product-card[data-name='" + ITEM_NAME + "']").getAttribute("data-id");
+        $("div.product-card[data-name='" + itemName + "']").shouldBe(visible);
+        String id = $("div.product-card[data-name='" + itemName + "']").getAttribute("data-id");
 
-        $("div.product-card[data-name='" + ITEM_NAME + "']")
+        $("div.product-card[data-name='" + itemName + "']")
                 .dragAndDrop(to("#open-cart-btn"));
 
         $("#cart-count").shouldHave(text("1"));
@@ -44,10 +36,10 @@ public class TestLesson7 {
 
     @Test
     void testRemoveItemFromCart() {
-        $("div.product-card[data-name='" + ITEM_NAME + "']").shouldBe(visible);
-        String id = $("div.product-card[data-name='" + ITEM_NAME + "']").getAttribute("data-id");
+        $("div.product-card[data-name='" + itemName + "']").shouldBe(visible);
+        String id = $("div.product-card[data-name='" + itemName + "']").getAttribute("data-id");
 
-        $("button.btn[data-name='" + ITEM_NAME + "']").click();
+        $("button.btn[data-name='" + itemName + "']").click();
         $("#cart-count").shouldHave(text("1"));
 
         $("#open-cart-btn").click();
@@ -56,6 +48,7 @@ public class TestLesson7 {
         $("button[data-action='remove']").click();
 
         $("#empty-cart").shouldBe(visible).shouldHave(text("Пусто"));
+        $$("#cart-item-" + id).shouldHave(size(0));
         $("#cart-count").shouldHave(text("0"));
     }
 }
