@@ -1,57 +1,33 @@
 package inno.tech.study;
 
 import com.codeborne.selenide.Configuration;
+import com.codeborne.selenide.logevents.SelenideLogger;
+import inno.tech.study.api.GoodsApi;
 import inno.tech.study.config.ConfigProvider;
 import inno.tech.study.config.ProjectConfig;
-import io.restassured.http.ContentType;
+import io.qameta.allure.selenide.AllureSelenide;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 
-import java.util.List;
-import java.util.Map;
-
 import static com.codeborne.selenide.Selenide.closeWebDriver;
-import static io.restassured.RestAssured.given;
-
 
 public abstract class BaseSelenideTest {
 
     protected final ProjectConfig config = ConfigProvider.CONFIG;
-
-    private record ProductRequest(String name, Double price) {
-    }
+    protected final GoodsApi goodsApi = new GoodsApi();
 
     @BeforeAll
-    static void ensureStarterProductExists() {
+    static void setUpAllureAndStarterProduct() {
+        SelenideLogger.addListener("AllureSelenide",
+                new AllureSelenide()
+                        .screenshots(true)
+                        .savePageSource(true));
+
         ProjectConfig config = ConfigProvider.CONFIG;
-        String name = config.getStarterProductName();
-        double price = Double.parseDouble(config.getStarterProductPrice());
-
-        List<Map<String, Object>> goods = given()
-                .baseUri(config.getApiUrl())
-                .queryParam("size", 100)
-                .when()
-                .get("/goods/list")
-                .then()
-                .statusCode(200)
-                .extract()
-                .path("goods");
-
-        boolean exists = goods != null && goods.stream()
-                .anyMatch(item -> name.equals(String.valueOf(item.get("name"))));
-
-        if (!exists) {
-            given()
-                    .baseUri(config.getApiUrl())
-                    .auth().basic(config.getAdminUsername(), config.getAdminPassword())
-                    .contentType(ContentType.JSON)
-                    .body(new ProductRequest(name, price))
-                    .when()
-                    .post("/goods/add")
-                    .then()
-                    .statusCode(200);
-        }
+        new GoodsApi().ensureStarterProductExists(
+                config.getStarterProductName(),
+                Double.parseDouble(config.getStarterProductPrice()));
     }
 
     @BeforeEach

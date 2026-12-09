@@ -1,6 +1,7 @@
 package inno.tech.study.pages;
 
 import com.codeborne.selenide.SelenideElement;
+import io.qameta.allure.Step;
 
 import static com.codeborne.selenide.Selenide.$;
 import static com.codeborne.selenide.Selenide.open;
@@ -12,6 +13,7 @@ public class AdminLoginPage {
     private final SelenideElement loginButton = $("button.primary");
     private final SelenideElement alert = $("div.alert");
 
+    @Step("Открыть страницу авторизации админки")
     public AdminLoginPage openPage() {
         open("/admin");
         return this;
@@ -33,23 +35,27 @@ public class AdminLoginPage {
         return alert;
     }
 
+    @Step("Ввести логин '{username}'")
     public AdminLoginPage setUsername(String username) {
         usernameInput.clear();
         usernameInput.sendKeys(username);
         return this;
     }
 
+    @Step("Ввести пароль")
     public AdminLoginPage setPassword(String password) {
         passwordInput.clear();
         passwordInput.sendKeys(password);
         return this;
     }
 
+    @Step("Клик «Войти»")
     public AdminLoginPage clickLogin() {
         loginButton.click();
         return this;
     }
 
+    @Step("Войти в админку как '{username}'")
     public AdminProductsPage login(String username, String password) {
         setUsername(username);
         setPassword(password);

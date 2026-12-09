@@ -4,9 +4,12 @@ import inno.tech.study.pages.AdminLoginPage;
 import inno.tech.study.pages.AdminProductsPage;
 import inno.tech.study.pages.CartPage;
 import inno.tech.study.pages.MainPage;
-import io.restassured.http.ContentType;
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
+import io.qameta.allure.Step;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -14,9 +17,10 @@ import java.util.List;
 import java.util.Random;
 
 import static com.codeborne.selenide.Selenide.refresh;
-import static io.restassured.RestAssured.given;
-import static org.assertj.core.api.Assertions.assertThat;
 
+@Epic("SmartShop UI")
+@Feature("PageObject")
+@DisplayName("Тема 9: UI тесты PageObject")
 public class TestLesson9PageObject extends BaseSelenideTest {
 
     private static final Random RANDOM = new Random();
@@ -24,9 +28,6 @@ public class TestLesson9PageObject extends BaseSelenideTest {
     private final List<Integer> idsToDelete = new ArrayList<>();
     private MainPage mainPage;
     private AdminLoginPage adminLoginPage;
-
-    private record ProductRequest(String name, Double price) {
-    }
 
     @BeforeEach
     void initPages() {
@@ -38,46 +39,27 @@ public class TestLesson9PageObject extends BaseSelenideTest {
     @AfterEach
     void deleteTestData() {
         for (Integer id : idsToDelete) {
-            given()
-                    .baseUri(config.getApiUrl())
-                    .auth().basic(config.getAdminUsername(), config.getAdminPassword())
-                    .when()
-                    .delete("/goods/" + id);
+            goodsApi.deleteGood(id);
         }
         idsToDelete.clear();
     }
 
+    @Step("Подготовить товар через API: name={name}, price={price}")
     private int createProductViaApi(String name, double price) {
-        Integer id = given()
-                .baseUri(config.getApiUrl())
-                .auth().basic(config.getAdminUsername(), config.getAdminPassword())
-                .contentType(ContentType.JSON)
-                .body(new ProductRequest(name, price))
-                .when()
-                .post("/goods/add")
-                .then()
-                .statusCode(200)
-                .extract()
-                .path("data.id");
-
-        assertThat(id).as("API должен вернуть id товара").isNotNull();
+        int id = goodsApi.createGoodAndGetId(name, price);
         idsToDelete.add(id);
         return id;
     }
 
+    @Step("Найти id товара '{name}' через API и проверить, что он найден")
     private Integer findProductIdByName(String name) {
-        return given()
-                .baseUri(config.getApiUrl())
-                .queryParam("size", 100)
-                .when()
-                .get("/goods/list")
-                .then()
-                .statusCode(200)
-                .extract()
-                .path("goods.find { it.name == '" + name + "' }.id");
+        Integer id = goodsApi.findGoodIdByName(name);
+        goodsApi.check(goodsApi.listGoods()).createdIdIsNotNull(id);
+        return id;
     }
 
     @Test
+    @DisplayName("2.1 Три единицы товара в корзину и оплата (≤ 300 ₽)")
     void testOrderThreeItemsUnderLimit() {
         String itemName = config.getStarterProductName();
         int unitPrice = Integer.parseInt(config.getStarterProductPrice());
@@ -105,6 +87,7 @@ public class TestLesson9PageObject extends BaseSelenideTest {
     }
 
     @Test
+    @DisplayName("2.2 Несколько разных товаров — корректная сумма в корзине")
     void testCartTotalForDifferentItems() {
         String nameA = "PoCartA-" + RANDOM.nextInt(1000, 9999);
         String nameB = "PoCartB-" + RANDOM.nextInt(1000, 9999);
@@ -126,6 +109,7 @@ public class TestLesson9PageObject extends BaseSelenideTest {
     }
 
     @Test
+    @DisplayName("2.3 Войти в админку, добавить товар, проверить уведомление")
     void testAdminAddProductShowsNotification() {
         String itemName = "PoAdd-" + RANDOM.nextInt(1000, 9999);
 
@@ -145,11 +129,11 @@ public class TestLesson9PageObject extends BaseSelenideTest {
                 .productAddedToastIsVisible();
 
         Integer id = findProductIdByName(itemName);
-        assertThat(id).as("Созданный в админке товар должен быть в списке API").isNotNull();
         idsToDelete.add(id);
     }
 
     @Test
+    @DisplayName("2.4 Войти в админку, отредактировать товар, проверить на витрине")
     void testAdminEditProductVisibleOnStorefront() {
         String originalName = "PoEdit-" + RANDOM.nextInt(1000, 9999);
         String updatedName = "PoEdited-" + RANDOM.nextInt(1000, 9999);
@@ -166,11 +150,16 @@ public class TestLesson9PageObject extends BaseSelenideTest {
                 .productUpdatedToastIsVisible(id);
 
         adminPage.openStorefront();
-        refresh();
+        refreshPage();
 
         mainPage.check()
                 .productCardIsVisible(updatedName)
                 .productCardHasPrice(updatedName, "88")
                 .productCardIsNotVisible(originalName);
+    }
+
+    @Step("Обновить страницу браузера")
+    private void refreshPage() {
+        refresh();
     }
 }

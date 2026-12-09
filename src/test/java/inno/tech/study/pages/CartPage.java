@@ -2,6 +2,7 @@ package inno.tech.study.pages;
 
 import com.codeborne.selenide.ElementsCollection;
 import com.codeborne.selenide.SelenideElement;
+import io.qameta.allure.Step;
 
 import static com.codeborne.selenide.Selenide.$;
 import static com.codeborne.selenide.Selenide.$$;
@@ -37,16 +38,19 @@ public class CartPage {
         return $("button[data-action='remove']");
     }
 
+    @Step("Клик «Оформить заказ»")
     public CartPage clickMakeOrder() {
         makeOrderButton.click();
         return this;
     }
 
+    @Step("Клик «Удалить» в корзине")
     public CartPage clickRemove() {
         removeButton().click();
         return this;
     }
 
+    @Step("Оформить заказ и вернуться на витрину")
     public MainPage placeOrder() {
         clickMakeOrder();
         return new MainPage();

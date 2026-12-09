@@ -1,188 +1,113 @@
 package inno.tech.study;
 
-import io.restassured.builder.RequestSpecBuilder;
-import io.restassured.filter.log.LogDetail;
-import io.restassured.http.ContentType;
+import inno.tech.study.api.GoodsApi;
+import io.qameta.allure.Description;
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
 import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
-import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.*;
 
-import java.util.List;
-import java.util.Map;
-
-import static io.restassured.RestAssured.basic;
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.*;
-import static org.hamcrest.collection.IsEmptyCollection.empty;
-
 @Tag("api")
+@Epic("SmartShop API")
+@Feature("Goods")
+@DisplayName("Тема 4: API тесты товаров")
 public class TestTheme4Task2 {
 
-    private static final String BASE_URI = "http://localhost:8080";
-
-    public static final RequestSpecification authSpec = new RequestSpecBuilder()
-            .setBaseUri(BASE_URI)
-            .setContentType(ContentType.JSON)
-            .setAuth(basic("admin", "secret123"))
-            .log(LogDetail.ALL)
-            .build();
-
-    public static final RequestSpecification noAuthSpec = new RequestSpecBuilder()
-            .setBaseUri(BASE_URI)
-            .setContentType(ContentType.JSON)
-            .log(LogDetail.ALL)
-            .build();
-
-    private record ProductRequest(String name, Double price) {
-    }
-
-    private Response addGood(String name, Double price) {
-        return given()
-                .spec(authSpec)
-                .body(new ProductRequest(name, price))
-                .when()
-                .post("/goods/add");
-    }
-
-    private static Response deleteGood(int id) {
-        return given()
-                .baseUri(BASE_URI)
-                .auth().basic("admin", "secret123")
-                .when()
-                .delete("/goods/" + id);
-    }
-
-    private Response listGoods() {
-        return given()
-                .spec(noAuthSpec)
-                .queryParam("page", 0)
-                .queryParam("size", 100)
-                .when()
-                .get("/goods/list");
-    }
-
-    static void clearAllGoods() {
-        for (int attempt = 0; attempt < 5; attempt++) {
-            Response response = given()
-                    .spec(noAuthSpec)
-                    .queryParam("page", 0)
-                    .queryParam("size", 100)
-                    .when()
-                    .get("/goods/list");
-
-            List<Map<String, Object>> goods = response.jsonPath().getList("goods");
-            if (goods == null || goods.isEmpty()) {
-                return;
-            }
-
-            for (Map<String, Object> good : goods) {
-                Number id = (Number) good.get("id");
-                deleteGood(id.intValue());
-                }
-            }
-        }
-
+    private static final GoodsApi api = new GoodsApi();
 
     @BeforeAll
     static void clearBeforeAll() {
-        clearAllGoods();
+        api.clearAllGoods();
     }
 
     @AfterAll
     static void clearAfterAll() {
-        clearAllGoods();
+        api.clearAllGoods();
     }
 
     @Nested
+    @DisplayName("GET /goods/list")
     class GoodsListTests {
 
-        @Test
-        void listReturns200WhenEmpty() {
-            given()
-                    .spec(noAuthSpec)
-                    .when()
-                    .get("/goods/list")
-                    .then()
-                    .log().all()
-                    .statusCode(200)
-                    .body("goods", empty());
+        @BeforeEach
+        void ensureEmptyList() {
+            api.clearAllGoods();
         }
 
         @Test
+        @DisplayName("Пустой список — 200 и goods=[]")
+        void listReturns200WhenEmpty() {
+            api.check(api.listGoods()).listIsEmpty();
+        }
+
+        @Test
+        @DisplayName("Список с товаром — 200 и корректные поля")
         void listReturns200WithGoods() {
-            Response resp = addGood("list-item", 10.0);
+            Response resp = api.addGood("list-item", 10.0);
             int id = resp.jsonPath().getInt("data.id");
 
             try {
-                given()
-                        .spec(noAuthSpec)
-                        .queryParam("page", 0)
-                        .queryParam("size", 10)
-                        .when()
-                        .get("/goods/list")
-                        .then()
-                        .log().all()
-                        .statusCode(200)
-                        .body("goods[0].id", equalTo(id))
-                        .body("goods[0].name", equalTo("list-item"))
-                        .body("goods[0].price", equalTo(10.0f));
+                api.check(api.listGoods(0, 10))
+                        .listContainsGood(id, "list-item", 10.0f);
             } finally {
-                deleteGood(id);
+                api.deleteGood(id);
             }
         }
     }
 
     @Nested
+    @DisplayName("POST /goods/add")
     class AddGoodsTests {
 
         @Test
+        @DisplayName("Успешное добавление — 200")
         void addReturns200() {
-            Response newGood = addGood("coffee", 2.5);
+            Response newGood = api.addGood("coffee", 2.5);
             try {
-                Assertions.assertThat(newGood.statusCode()).as("Код ответа не 200").isEqualTo(200);
-                Assertions.assertThat(newGood.jsonPath().getString("message")).as("Получено не успешное сообщение").isEqualTo("success");
-                Assertions.assertThat(newGood.jsonPath().getInt("data.id")).as("В поле data.id отсутствует значение").isNotNull();
-                Assertions.assertThat(newGood.jsonPath().getInt("data.id")).as("В поле data.id отрицательное значение").isPositive();
-            }
-            finally  {
-
-
-
-
+                api.check(newGood)
+                        .statusCodeIs(200)
+                        .messageIs("success")
+                        .dataIdIsPositive();
+            } finally {
                 int testGoodId = newGood.jsonPath().getInt("data.id");
-
-                deleteGood(testGoodId);
+                api.deleteGood(testGoodId);
             }
         }
 
         @Test
-        void  addReturns400WhenNameEmpty() {
-            Response newGood = addGood("", 2.5);
-            Assertions.assertThat(newGood.statusCode()).as("Код ответа не 400").isEqualTo(400);
-            Assertions.assertThat(newGood.jsonPath().getString("name")).as("Получено не ожидаемое сообщение").isEqualTo("Name cannot be empty");
+        @DisplayName("Пустое имя — 400")
+        void addReturns400WhenNameEmpty() {
+            Response newGood = api.addGood("", 2.5);
+            api.check(newGood)
+                    .statusCodeIs(400)
+                    .nameErrorIs("Name cannot be empty");
         }
 
         @Test
+        @DisplayName("Отрицательная цена — 400")
         void addReturns400WhenPriceNegative() {
-            Response newGood = addGood("negative", -1.0);
-            Assertions.assertThat(newGood.statusCode()).as("Код ответа не 400").isEqualTo(400);
-            Assertions.assertThat(newGood.jsonPath().getString("price")).as("Получено не ожидаемое сообщение").isEqualTo("Price can not be less, than 0");
+            Response newGood = api.addGood("negative", -1.0);
+            api.check(newGood)
+                    .statusCodeIs(400)
+                    .priceErrorIs("Price can not be less, than 0");
         }
 
         @Test
+        @DisplayName("Дубликат имени — 400")
         void addReturns400WhenNameDuplicated() {
-            Response firstGood = addGood("unique-name", 1.0);
-            Response secondGood = addGood("unique-name", 1.0);
+            Response firstGood = api.addGood("unique-name", 1.0);
+            Response secondGood = api.addGood("unique-name", 1.0);
 
-            Assertions.assertThat(secondGood.statusCode()).as("Код ответа не 400").isEqualTo(400);
-            Assertions.assertThat(secondGood.jsonPath().getString("message")).as("Получено не ожидаемое сообщение").isEqualTo("Good with name 'unique-name' already exists!");
+            api.check(secondGood)
+                    .statusCodeIs(400)
+                    .messageIs("Good with name 'unique-name' already exists!");
             int id = firstGood.jsonPath().getInt("data.id");
-            deleteGood(id);
+            api.deleteGood(id);
         }
     }
 
     @Nested
+    @DisplayName("GET /goods/{id}")
     class GetGoodsByIdTests {
 
         private int id;
@@ -191,148 +116,110 @@ public class TestTheme4Task2 {
 
         @BeforeEach
         void setUp() {
-            Response idGood = addGood(name, price);
+            Response idGood = api.addGood(name, price);
             id = idGood.jsonPath().getInt("data.id");
         }
 
         @AfterEach
         void tearDown() {
-            deleteGood(id);
+            api.deleteGood(id);
         }
 
         @Test
+        @DisplayName("Существующий id — 200")
         void getByIdReturns200() {
-            given()
-                    .spec(authSpec)
-                    .when()
-                    .get("/goods/" + id)
-                    .then()
-                    .log().all()
-                    .statusCode(200)
-                    .body("id", equalTo(id))
-                    .body("name", equalTo(name))
-                    .body("price", equalTo(price.floatValue()));
+            api.check(api.getGoodById(id))
+                    .goodBodyIs(id, name, price.floatValue());
         }
 
         @Test
+        @DisplayName("Несуществующий id — 404")
         void getByIncorrectId() {
             int fakeId = id + 1;
-            given()
-                    .spec(authSpec)
-                    .when()
-                    .get("/goods/" + fakeId)
-                    .then()
-                    .log().all()
-                    .statusCode(404)
-                    .body("id", nullValue())
-                    .body("message", equalTo("Good with id '" + fakeId + "' is not found!"));
+            api.check(api.getGoodById(fakeId)).goodNotFound(fakeId);
         }
     }
 
     @Nested
+    @DisplayName("PATCH /goods/{id}")
     class PatchGoodsTests {
 
         @Test
+        @DisplayName("Успешное обновление — 200")
         void patchReturns200() {
-            Response resp = addGood("coffee", 3.0);
+            Response resp = api.addGood("coffee", 3.0);
             int id = resp.jsonPath().getInt("data.id");
             try {
-                given()
-                        .spec(authSpec)
-                        .body(new ProductRequest("patched", 9.9))
-                        .when()
-                        .patch("/goods/" + id)
-                        .then()
-                        .log().all()
-                        .statusCode(200)
-                        .body("id", equalTo(id))
-                        .body("name", equalTo("patched"))
-                        .body("price", equalTo(9.9f));
+                api.check(api.patchGood(id, "patched", 9.9))
+                        .patchedGoodIs(id, "patched", 9.9f);
             } finally {
-                deleteGood(id);
+                api.deleteGood(id);
             }
         }
 
         @Test
+        @DisplayName("Пустое имя при PATCH — 400")
         void patchReturns400WhenNameEmpty() {
-            Response resp = addGood("coffee", 3.0);
+            Response resp = api.addGood("coffee", 3.0);
             int id = resp.jsonPath().getInt("data.id");
             try {
-                given()
-                        .spec(authSpec)
-                        .body(new ProductRequest("", 1.0))
-                        .when()
-                        .patch("/goods/" + id)
-                        .then()
-                        .log().all()
-                        .statusCode(400)
-                        .body("name", equalTo("Name cannot be empty"));
+                api.check(api.patchGood(id, "", 1.0)).patchNameEmptyError();
             } finally {
-                deleteGood(id);
+                api.deleteGood(id);
             }
         }
 
         @Test
+        @DisplayName("Дубликат имени при PATCH — 400")
         void patchReturns400WhenNameDuplicated() {
-            Response fakeResp = addGood("taken-name", 3.0);
+            Response fakeResp = api.addGood("taken-name", 3.0);
             int fakeId = fakeResp.jsonPath().getInt("data.id");
-            Response resp = addGood("coffee", 3.0);
+            Response resp = api.addGood("coffee", 3.0);
             int id = resp.jsonPath().getInt("data.id");
             try {
-
-                given()
-                        .spec(authSpec)
-                        .body(new ProductRequest("taken-name", 1.0))
-                        .when()
-                        .patch("/goods/" + id)
-                        .then()
-                        .log().all()
-                        .statusCode(400);
+                api.check(api.patchGood(id, "taken-name", 1.0)).thenStatusCodeIs(400);
             } finally {
-                deleteGood(id);
-                deleteGood(fakeId);
+                api.deleteGood(id);
+                api.deleteGood(fakeId);
             }
         }
 
         @Test
+        @DisplayName("Несуществующий id при PATCH — 404")
         void patchReturns404WhenNotFound() {
-            given()
-                    .spec(authSpec)
-                    .body(new ProductRequest("ghost", 1.0))
-                    .when()
-                    .patch("/goods/999999")
-                    .then()
-                    .log().all()
-                    .statusCode(404);
+            api.check(api.patchGood(999999, "ghost", 1.0)).thenStatusCodeIs(404);
         }
     }
 
     @Nested
+    @DisplayName("DELETE /goods/{id}")
     class DeleteGoodsTests {
 
-        @Test
-        void deleteReturns200() {
-            Response resp = addGood("to-delete", 4.0);
-            int id =  resp.jsonPath().getInt("data.id");
-
-            Response respDeleteGoods = deleteGood(id);
-
-            Assertions.assertThat(respDeleteGoods.statusCode()).as("Статус код не 200").isEqualTo(200);
-
-            Response listGoods = listGoods();
-            Assertions.assertThat(listGoods.statusCode()).as("Статус код не 200").isEqualTo(200);
-            Assertions.assertThat(listGoods.jsonPath().getList("goods")).as("Список товаров не пустой").isEmpty();
+        @BeforeEach
+        void ensureEmptyBeforeDelete() {
+            api.clearAllGoods();
         }
 
         @Test
+        @DisplayName("Успешное удаление — 200, список пуст")
+        void deleteReturns200() {
+            Response resp = api.addGood("to-delete", 4.0);
+            int id = resp.jsonPath().getInt("data.id");
+
+            Response respDeleteGoods = api.deleteGood(id);
+            api.check(respDeleteGoods).statusCodeIs(200);
+
+            Response listGoods = api.listGoods();
+            api.check(listGoods)
+                    .statusCodeIs(200)
+                    .goodsListIsEmpty();
+        }
+
+        @Test
+        @DisplayName("Удаление несуществующего — 404")
+        @Description("DELETE /goods/999999")
         void deleteReturns404WhenNotFound() {
-            given()
-                    .spec(authSpec)
-                    .when()
-                    .delete("/goods/999999")
-                    .then()
-                    .log().all()
-                    .statusCode(404);
+            api.check(api.deleteGood(999999)).thenStatusCodeIs(404);
         }
     }
 }

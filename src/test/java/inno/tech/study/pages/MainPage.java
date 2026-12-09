@@ -2,9 +2,13 @@ package inno.tech.study.pages;
 
 import com.codeborne.selenide.ElementsCollection;
 import com.codeborne.selenide.SelenideElement;
+import io.qameta.allure.Step;
 
 import static com.codeborne.selenide.Selenide.*;
 
+/**
+ * PageObject главной страницы со списком товаров (≥ 5 элементов).
+ */
 public class MainPage {
 
     private final SelenideElement mainTitle = $("#main-title");
@@ -15,6 +19,7 @@ public class MainPage {
     private final ElementsCollection productTitles = $$("div.product-card h4");
     private final ElementsCollection addToCartButtons = $$("button.btn[data-name]");
 
+    @Step("Открыть главную страницу витрины")
     public MainPage openPage() {
         open("/");
         return this;
@@ -64,55 +69,69 @@ public class MainPage {
         return $(".toast");
     }
 
+    public SelenideElement toastWithText(String text) {
+        return $$(".toast").findBy(com.codeborne.selenide.Condition.text(text));
+    }
+
+    @Step("Клик по ссылке «Админка»")
     public MainPage clickAdminLink() {
         adminLink.click();
         return this;
     }
 
+    @Step("Клик по кнопке открытия корзины")
     public MainPage clickOpenCart() {
         openCartButton.click();
         return this;
     }
 
+    @Step("Клик «В корзину» для товара '{name}'")
     public MainPage clickAddToCart(String name) {
         addToCartButton(name).click();
         return this;
     }
 
+    @Step("Установить количество {quantity} для товара id={productId}")
     public MainPage setQuantity(String productId, int quantity) {
-        // setValue очищает поле и вводит значение (sendKeys без очистки даёт «13» вместо «3»)
         quantityInput(productId).setValue(String.valueOf(quantity));
         return this;
     }
 
+    @Step("sendKeys в поле количества id={productId}: '{keys}'")
     public MainPage sendKeysToQuantity(String productId, String keys) {
         quantityInput(productId).sendKeys(keys);
         return this;
     }
 
+    @Step("Установить количество {quantity} для товара '{name}'")
     public MainPage setQuantityByName(String name, int quantity) {
         String id = productCard(name).getAttribute("data-id");
         return setQuantity(id, quantity);
     }
 
+    @Step("Добавить товар '{name}' в корзину")
     public MainPage addToCart(String name) {
         return clickAddToCart(name);
     }
 
+    @Step("Добавить товар '{name}' в корзину в количестве {quantity}")
     public MainPage addToCart(String name, int quantity) {
         setQuantityByName(name, quantity);
         return clickAddToCart(name);
     }
 
+    @Step("Получить id товара '{name}'")
     public String productId(String name) {
         return productCard(name).getAttribute("data-id");
     }
 
+    @Step("Открыть корзину")
     public CartPage openCart() {
         clickOpenCart();
         return new CartPage();
     }
 
+    @Step("Перейти в админку")
     public AdminLoginPage openAdmin() {
         open("/admin");
         return new AdminLoginPage();
